@@ -2,35 +2,6 @@
 
 This project allows you to extract user data from Zwift and optionally upload it to Google Sheets. It processes Zwift user IDs to generate CSV files with user information.
 
-## Browser Extension (prototype)
-
-The extension supports Firefox, Chrome, and Microsoft Edge. It lets you add ZwiftRacing rider IDs or profile URLs, assign teams, choose which profile and power fields to include (with W/kg and watts selectable independently), fetch rider power profiles, and download a CSV or shareable PNG comparison table. Results are grouped by team with a per-team average row. Team section colors are customizable by picker or hex value; the first two named teams default to `#e68744` and `#47351f`. The PNG colors each field from red (worst) to green (best), reverses that scale for weight, colors team averages against one another, and separates team sections. It does not import Ladder signups yet.
-
-The extension sends entered rider IDs to the ZwiftRacing API and uses the browser's signed-in session for those requests. It does not read or store cookie values. Fetched rider profiles, roster details, and display preferences are stored in browser extension local storage. Sign in to [ZwiftRacing](https://www.zwiftracing.app) in the same browser profile before fetching rider data.
-
-See the extension's [privacy policy](PRIVACY.md). The 128×128 store icon is included at `extension/icons/icon128.png`.
-Store listing copy and per-browser submission notes are in [STORE_SUBMISSIONS.md](STORE_SUBMISSIONS.md).
-
-To package all browser versions, run `npm run package:extensions` from the repository root. The ZIP files are written to `dist/extension-packages/`:
-
-- `firefox.zip`
-- `chrome.zip`
-- `edge.zip`
-
-The packaging script requires the `zip` command-line utility. For Chrome and Edge, extract the matching ZIP and load the extracted folder as an unpacked extension from `chrome://extensions` or `edge://extensions` with **Developer mode** enabled. Chromium-based builds require Chrome/Edge 122 or later.
-
-To try the Firefox source locally:
-
-1. Open Firefox and navigate to `about:debugging`.
-2. Select **This Firefox**, then **Load Temporary Add-on…**.
-3. Select `extension/manifest.json`.
-
-Temporary add-ons are for development and are removed when Firefox restarts. Signed browser-store releases are needed for straightforward installation and sharing.
-
-## License
-
-The original project source is licensed under GNU GPL version 3 only; see [LICENSE](LICENSE). Third-party dependencies and external services retain their own licenses and terms.
-
 ## Prerequisites
 
 - **Node.js**: You need Node.js installed on your computer. If you don't have it, download and install it from [nodejs.org](https://nodejs.org/). Choose the LTS (Long Term Support) version for stability.
