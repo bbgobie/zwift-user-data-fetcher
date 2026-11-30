@@ -7,6 +7,7 @@
     "start": "node get-user-data.js",
     "fetch": "node get-user-data.js",
     "upload:sheets": "node write_to_sheets.js",
+    "package:extensions": "node scripts/package-extensions.js",
     "prepare": "husky install",
     "check-secrets": "node scripts/check-secrets.js",
     "audit": "npm audit --audit-level=high || true"
@@ -19,7 +20,7 @@
     "csv"
   ],
   "author": "",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "dependencies": {
     "@codingwithspike/zwift-api-wrapper": "^0.0.8",
     "dotenv": "^17.2.3",
