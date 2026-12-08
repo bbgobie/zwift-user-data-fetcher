@@ -17,7 +17,9 @@ To package all browser versions, run `npm run package:extensions` from the repos
 - `chrome.zip`
 - `edge.zip`
 
-The packaging script requires the `zip` command-line utility. For Chrome and Edge, extract the matching ZIP and load the extracted folder as an unpacked extension from `chrome://extensions` or `edge://extensions` with **Developer mode** enabled. Chromium-based builds require Chrome/Edge 122 or later.
+The packaging script requires the `zip` command-line utility. Published GitHub releases automatically build and attach all three browser ZIPs. Download the matching ZIP from the [latest release](https://github.com/bbgobie/zwift-user-data-fetcher/releases/latest).
+
+For manual installation, extract the ZIP and load the extracted folder as an unpacked extension with **Developer mode** enabled. See the [developer-mode installation guide](docs/extension-developer-mode.md) for browser-specific steps. Chromium-based builds require Chrome/Edge 122 or later.
 
 To try the Firefox source locally:
 
