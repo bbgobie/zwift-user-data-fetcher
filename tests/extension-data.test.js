@@ -4,12 +4,14 @@ const {
   buildCsv,
   comparisonColor,
   ensureTeamColors,
+  FIELD_OPTIONS,
   fetchRider,
   mapWithConcurrency,
   MAX_CONCURRENT_RIDER_FETCHES,
   parsePowerProfile,
   parseRiderId,
-  parseRiderOverview
+  parseRiderOverview,
+  teamAverageDifference
 } = require('../extension/data.mjs');
 
 test('parseRiderId accepts ZwiftRacing rider IDs and profile URLs only', () => {
@@ -57,10 +59,12 @@ test('buildCsv quotes cells and prevents spreadsheet formula execution in team a
 
   assert.match(csv, /"'=IMPORTXML\(""bad""\)"/);
   assert.match(csv, /"Rider, ""A"""/);
-  assert.match(csv, /"15\.00","1050"/);
+  assert.match(csv, /"15\.00"/);
+  assert.match(csv, /"1050"/);
+  assert.equal(csv.split('\r\n').length, 3);
 });
 
-test('buildCsv selects W/kg and watts independently and adds grouped team averages', () => {
+test('buildCsv orders W/kg before watts and adds grouped averages and team percentage difference', () => {
   const csv = buildCsv([
     {
       team: 'Team B',
@@ -74,16 +78,39 @@ test('buildCsv selects W/kg and watts independently and adds grouped team averag
       team: 'Team A',
       data: { id: '1', name: 'Rider A', weightKg: 70, ftp: 260, power: { '1min': { wkg: 4, watts: 280 }, '5min': { wkg: 3, watts: 210 } } }
     }
-  ], ['weightKg', 'wkg_1min', 'watts_5min']);
+  ], ['weightKg', 'watts_5min', 'wkg_1min', 'watts_1min', 'wkg_5min']);
 
   const rows = csv.split('\r\n');
-  assert.equal(rows[0], 'Team,Rider,Zwift Rider ID,Weight (kg),1 min W/kg,5 min Watts');
-  assert.equal(rows[1], '"Team A","Rider A","1","70.0","4.00","210"');
-  assert.equal(rows[2], '"Team A","Rider B","2","80.0","5.00","320"');
-  assert.equal(rows[3], '"Team A","Average","","75.0","4.50","265.0"');
-  assert.equal(rows[4], '"Team B","Rider C","3","90.0","3.00","360"');
-  assert.equal(rows[5], '"Team B","Average","","90.0","3.00","360.0"');
-  assert.equal(rows.length, 6);
+  assert.equal(rows[0], 'Team,Rider,Zwift Rider ID,Weight (kg),1 min W/kg,5 min W/kg,1 min Watts,5 min Watts');
+  assert.equal(rows[1], '"Team A","Rider A","1","70.0","4.00","3.00","280","210"');
+  assert.equal(rows[2], '"Team A","Rider B","2","80.0","5.00","4.00","400","320"');
+  assert.equal(rows[3], '"Team A","Average","","75.0","4.50","3.50","340.0","265.0"');
+  assert.equal(rows[4], '"Team B","Rider C","3","90.0","3.00","4.00","270","360"');
+  assert.equal(rows[5], '"Team B","Average","","90.0","3.00","4.00","270.0","360.0"');
+  assert.equal(rows[6], '"","Team difference (%)","","18.2%","40.0%","13.3%","23.0%","30.4%"');
+  assert.equal(rows.length, 7);
+});
+
+test('power fields are consistently ordered with all W/kg before watts', () => {
+  const powerMetrics = FIELD_OPTIONS
+    .filter(({ type }) => type === 'power')
+    .map(({ metric }) => metric);
+  assert.deepEqual(powerMetrics, [
+    'wkg', 'wkg', 'wkg', 'wkg', 'wkg', 'wkg',
+    'watts', 'watts', 'watts', 'watts', 'watts', 'watts'
+  ]);
+});
+
+test('teamAverageDifference compares the highest and lowest team averages symmetrically', () => {
+  const field = { type: 'power', duration: '1min', metric: 'wkg' };
+  const teams = [
+    { riders: [{ data: { power: { '1min': { wkg: 4 } } } }] },
+    { riders: [{ data: { power: { '1min': { wkg: 5 } } } }] },
+    { riders: [{ data: { power: { '1min': { wkg: 6 } } } }] }
+  ];
+
+  assert.equal(teamAverageDifference(teams, field), 40);
+  assert.equal(teamAverageDifference(teams.slice(0, 1), field), null);
 });
 
 test('comparisonColor uses the red-to-green range and reverses weight desirability', () => {

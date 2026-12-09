@@ -1,6 +1,6 @@
 # Browser store submission kit
 
-Prepared for extension version 0.1.0 on November 30, 2026.
+Prepared for extension version 0.1.1 on December 9, 2026.
 
 ## Shared listing copy
 
@@ -10,7 +10,7 @@ Prepared for extension version 0.1.0 on November 30, 2026.
 
 **Detailed description** (also satisfies Edge's 250-character minimum):
 
-> Compare rider profiles and power data across teams with Zwift Racing Power Field. Add riders by ZwiftRacing ID or profile URL, assign teams, and choose the fields you want to compare—including weight, FTP, W/kg, and watts across multiple power durations. Fetch profiles using your existing ZwiftRacing sign-in, review riders grouped under their teams, and compare team averages. Export the selected comparison to CSV for further analysis or PNG for sharing. Your roster, fetched profiles, metric selections, and team colors are stored locally in your browser. When you fetch, the extension sends requested rider IDs to the ZwiftRacing API; it does not send data to the extension developer.
+> Compare rider profiles and power data across teams with Zwift Racing Power Field. Add riders by ZwiftRacing ID or profile URL, assign teams, and choose the fields you want to compare—including weight, FTP, W/kg, and watts across multiple power durations. Fetch profiles using your existing ZwiftRacing sign-in, review riders grouped under their teams, and compare team averages with per-field percentage differences across teams. Export the selected comparison to CSV for further analysis or PNG for sharing. Your roster, fetched profiles, metric selections, and team colors are stored locally in your browser. When you fetch, the extension sends requested rider IDs to the ZwiftRacing API; it does not send data to the extension developer.
 
 **Single-purpose description:** Compare ZwiftRacing rider profiles and power data between teams, then export a team-by-team summary.
 
@@ -22,7 +22,7 @@ Prepared for extension version 0.1.0 on November 30, 2026.
 
 ## Reviewer and certification notes
 
-> The extension requires a ZwiftRacing sign-in in the same browser profile. Sign in at https://www.zwiftracing.app, open the extension, add rider IDs or profile URLs that are accessible to the signed-in account, assign teams, and select **Fetch power data**. Verify that riders are grouped by team, team averages are shown, and CSV and PNG exports can be downloaded. Requests go to the ZwiftRacing API; the extension does not execute remotely hosted code.
+> The extension requires a ZwiftRacing sign-in in the same browser profile. Sign in at https://www.zwiftracing.app, open the extension, add rider IDs or profile URLs that are accessible to the signed-in account, assign teams, and select **Fetch power data**. Verify that riders are grouped by team, team averages and percentage differences are shown for multiple teams, and CSV and PNG exports can be downloaded. Requests go to the ZwiftRacing API; the extension does not execute remotely hosted code.
 
 No test credentials are included here. If reviewers need a test account or specific rider IDs, provide them only in the store's private reviewer/certification fields, not in this public repository.
 

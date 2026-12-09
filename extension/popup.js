@@ -11,7 +11,8 @@ import {
   getFieldValue,
   groupRidersByTeam,
   mapWithConcurrency,
-  parseRiderId
+  parseRiderId,
+  teamAverageDifference
 } from './data.mjs';
 
 const extensionApi = globalThis.browser ?? globalThis.chrome;
@@ -299,7 +300,8 @@ function renderGraphic() {
   const nameWidth = 220;
   const fieldWidth = 100;
   const width = left * 2 + nameWidth + fields.length * fieldWidth;
-  const rowCount = teams.reduce((count, group) => count + group.riders.length + 2, 0);
+  const rowCount = teams.reduce((count, group) => count + group.riders.length + 2, 0) +
+    (teams.length > 1 ? 1 : 0);
   const height = top + headerHeight + Math.max(rowCount, 1) * rowHeight +
     Math.max(teams.length - 1, 0) * teamGap + 24;
   canvas.width = width;
@@ -431,6 +433,32 @@ function renderGraphic() {
       x += fieldWidth;
     });
     y += rowHeight;
+  }
+
+  if (teams.length > 1) {
+    x = left;
+    context.fillStyle = '#e8edf3';
+    context.fillRect(x, y, nameWidth, rowHeight);
+    context.fillStyle = '#1c2a38';
+    context.font = 'bold 13px system-ui, sans-serif';
+    context.textAlign = 'left';
+    context.fillText('Team difference (%)', x + 9, y + 26, nameWidth - 14);
+    x += nameWidth;
+    fields.forEach((field) => {
+      const difference = teamAverageDifference(teams, field);
+      context.fillStyle = '#e8edf3';
+      context.fillRect(x, y, fieldWidth, rowHeight);
+      context.fillStyle = '#1c2a38';
+      context.font = 'bold 13px system-ui, sans-serif';
+      context.textAlign = 'center';
+      context.fillText(
+        difference === null ? '—' : `${difference.toFixed(1)}%`,
+        x + fieldWidth / 2,
+        y + 26,
+        fieldWidth - 4
+      );
+      x += fieldWidth;
+    });
   }
 }
 

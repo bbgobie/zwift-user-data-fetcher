@@ -1,7 +1,7 @@
 # Privacy Policy
 
 - **Effective date:** November 30, 2026
-- **Applies to:** Zwift Racing Power Field browser extension, version 0.1.0, for Firefox, Chrome, and Microsoft Edge.
+- **Applies to:** Zwift Racing Power Field browser extension, version 0.1.1, for Firefox, Chrome, and Microsoft Edge.
 
 ## Summary
 
