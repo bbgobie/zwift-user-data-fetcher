@@ -17,7 +17,7 @@ To package all browser versions, run `npm run package:extensions` from the repos
 - `chrome.zip`
 - `edge.zip`
 
-The packaging script requires the `zip` command-line utility. Published GitHub releases automatically build and attach all three browser ZIPs. Download the matching ZIP from the [latest release](https://github.com/bbgobie/zwift-user-data-fetcher/releases/latest).
+The packaging script requires the `zip` command-line utility. To publish a release, merge the changes to `main`, then push a version tag matching the extension manifest (for example, `git tag -a v0.1.1 -m "Zwift Racing Power Field 0.1.1" && git push origin v0.1.1`). GitHub Actions runs the extension tests, builds the browser ZIPs, attaches them to a draft release, and publishes it. Download the matching ZIP from the [latest release](https://github.com/bbgobie/zwift-user-data-fetcher/releases/latest).
 
 For manual installation, extract the ZIP and load the extracted folder as an unpacked extension with **Developer mode** enabled. See the [developer-mode installation guide](docs/extension-developer-mode.md) for browser-specific steps. Chromium-based builds require Chrome/Edge 122 or later.
 
