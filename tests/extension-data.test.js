@@ -3,9 +3,11 @@ const assert = require('node:assert/strict');
 const {
   buildCsv,
   comparisonColor,
+  DEFAULT_LOOKBACK_DAYS,
   ensureTeamColors,
   FIELD_OPTIONS,
   fetchRider,
+  isValidLookbackDays,
   mapWithConcurrency,
   MAX_CONCURRENT_RIDER_FETCHES,
   parsePowerProfile,
@@ -43,6 +45,38 @@ test('parsePowerProfile extracts 90-day efforts and calculates missing W/kg', ()
   assert.deepEqual(power['15s'], { watts: 1050, wkg: 15 });
   assert.deepEqual(power['5min'], { watts: 350, wkg: 5 });
   assert.deepEqual(power['20min'], { watts: null, wkg: null });
+});
+
+test('parsePowerProfile filters dated efforts to a custom lookback, including the cutoff day', () => {
+  const nowSeconds = 1_700_000_000;
+  const power = parsePowerProfile({
+    data: {
+      durationBests: {
+        w15: [
+          { achievedAt: nowSeconds - 25 * 86400, w: 800, wkg: 12 },
+          { achievedAt: nowSeconds - 24 * 86400, w: 750, wkg: 15 },
+          { achievedAt: nowSeconds - 26 * 86400, w: 1200, wkg: 20 },
+          { achievedAt: nowSeconds + 1, w: 1500, wkg: 22 }
+        ]
+      }
+    }
+  }, 70, 25, nowSeconds);
+
+  assert.deepEqual(power['15s'], { watts: 800, wkg: 15 });
+  assert.deepEqual(power['30s'], { watts: null, wkg: null });
+});
+
+test('parsePowerProfile requires dated efforts for a non-default period', () => {
+  assert.throws(
+    () => parsePowerProfile({ data: { curve: [{ durationSec: 15, d90: { w: 1050 } }] } }, 70, 25),
+    /did not return dated power efforts/
+  );
+  assert.equal(isValidLookbackDays(DEFAULT_LOOKBACK_DAYS), true);
+  assert.equal(isValidLookbackDays(1), true);
+  assert.equal(isValidLookbackDays(365), true);
+  assert.equal(isValidLookbackDays(0), false);
+  assert.equal(isValidLookbackDays(25.5), false);
+  assert.equal(isValidLookbackDays(366), false);
 });
 
 test('buildCsv quotes cells and prevents spreadsheet formula execution in team and rider names', () => {
@@ -177,6 +211,33 @@ test('fetchRider relies on browser-managed credentials and requests only ZwiftRa
       assert.equal(call.options.credentials, 'include');
       assert.equal(call.options.headers.Cookie, undefined);
     }
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('fetchRider applies the selected custom lookback to dated power efforts', async () => {
+  const originalFetch = global.fetch;
+  const nowSeconds = Date.now() / 1000;
+  global.fetch = async (url) => {
+    const body = String(url).endsWith('/power')
+      ? {
+          data: {
+            curve: [{ durationSec: 15, d90: { w: 1500, wkg: 20 } }],
+            durationBests: {
+              w15: [{ achievedAt: nowSeconds - 10 * 86400, w: 900, wkg: 12 }]
+            }
+          }
+        }
+      : { data: { riderId: 123, name: 'Rider Name', weight: 70, ftp: 250 } };
+    return { ok: true, status: 200, json: async () => body };
+  };
+
+  try {
+    const rider = await fetchRider('123', 25);
+
+    assert.equal(rider.lookbackDays, 25);
+    assert.deepEqual(rider.power['15s'], { watts: 900, wkg: 12 });
   } finally {
     global.fetch = originalFetch;
   }

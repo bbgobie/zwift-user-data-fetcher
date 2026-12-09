@@ -23,6 +23,15 @@
         </div>
       </form>
 
+      <section aria-labelledby="lookback-heading">
+        <h2 id="lookback-heading">Power data period</h2>
+        <p class="section-description">Choose a rolling period from 1 to 365 days. Refetch riders after changing it.</p>
+        <div class="form-row">
+          <label for="lookback-days">Days</label>
+          <input id="lookback-days" type="number" min="1" max="365" step="1" value="90" required>
+        </div>
+      </section>
+
       <section aria-labelledby="fields-heading">
         <h2 id="fields-heading">Fields to include</h2>
         <p class="section-description">Choose each power duration and unit separately.</p>
@@ -51,6 +60,7 @@
           <div class="export-buttons">
             <button id="csv-button" type="button" disabled>Download CSV</button>
             <button id="png-button" type="button" disabled>Download PNG</button>
+            <button id="copy-png-button" type="button" disabled aria-label="Copy PNG to clipboard">Copy PNG</button>
           </div>
         </div>
         <div class="graphic-preview">

@@ -1,7 +1,7 @@
 # Privacy Policy
 
-- **Effective date:** November 30, 2026
-- **Applies to:** Zwift Racing Power Field browser extension, version 0.1.1, for Firefox, Chrome, and Microsoft Edge.
+- **Effective date:** December 9, 2026
+- **Applies to:** Zwift Racing Power Field browser extension, version 0.1.2, for Firefox, Chrome, and Microsoft Edge.
 
 ## Summary
 
@@ -9,7 +9,7 @@ The extension does not send data to its developer, operate a collection server, 
 
 ## Information the extension processes
 
-The extension processes rider IDs you enter, rider profile and power data returned by ZwiftRacing (which may include names, weight, FTP, and power measurements), team assignments, selected fields, and team colors. Rider profile data may relate to identifiable people.
+The extension processes rider IDs you enter, rider profile and power data returned by ZwiftRacing (which may include names, weight, FTP, and power measurements), team assignments, selected fields, the selected power-data lookback period, and team colors. Rider profile data may relate to identifiable people.
 
 ## Network requests and authentication
 
@@ -19,13 +19,14 @@ ZwiftRacing receives these requests and handles them under its own privacy pract
 
 ## Local storage and retention
 
-The extension stores the roster and fetched rider data, field selections, and team color preferences in the browser's extension-local storage. It uses this local data to display comparisons. When fetching, it sends the requested rider IDs and any browser-managed session credentials to the API; it does not transmit stored profiles or preferences to the developer or other services.
+The extension stores the roster and fetched rider data, field selections, selected power-data lookback period, and team color preferences in the browser's extension-local storage. It uses this local data to display comparisons. When fetching, it sends the requested rider IDs and any browser-managed session credentials to the API; it does not transmit stored profiles or preferences to the developer or other services.
 
-You can remove riders from the extension, clear its stored data through your browser, or uninstall it. CSV and PNG exports are generated locally only when you choose to download them; downloaded files are under your control.
+You can remove riders from the extension, clear its stored data through your browser, or uninstall it. CSV and PNG exports are generated locally when you choose to download them or copy a PNG; copying writes the image to your clipboard, and the extension does not read clipboard contents.
 
 ## Permissions
 
 - **Storage:** saves the roster, fetched data, and display preferences in the browser.
+- **Clipboard write:** copies the generated PNG to the clipboard only when you choose **Copy PNG**.
 - **ZwiftRacing API access:** fetches the rider profile and power information you request.
 
 ## Contact

@@ -9,6 +9,10 @@ export const POWER_DURATIONS = [
   { seconds: 1200, label: '20min' }
 ];
 
+export const DEFAULT_LOOKBACK_DAYS = 90;
+export const MIN_LOOKBACK_DAYS = 1;
+export const MAX_LOOKBACK_DAYS = 365;
+
 export const FIELD_OPTIONS = [
   { id: 'weightKg', label: 'Weight (kg)', type: 'profile' },
   { id: 'ftp', label: 'FTP (W)', type: 'profile' },
@@ -30,6 +34,10 @@ export const FIELD_OPTIONS = [
 
 export const DEFAULT_SELECTED_FIELDS = FIELD_OPTIONS.map(({ id }) => id);
 export const MAX_CONCURRENT_RIDER_FETCHES = 2;
+
+export function isValidLookbackDays(value) {
+  return Number.isInteger(value) && value >= MIN_LOOKBACK_DAYS && value <= MAX_LOOKBACK_DAYS;
+}
 
 const TEAM_COLOR_PALETTE = [
   '#e68744',
@@ -77,30 +85,76 @@ export function parseRiderOverview(payload, riderId) {
   };
 }
 
-export function parsePowerProfile(payload, weightKg) {
+export function parsePowerProfile(
+  payload,
+  weightKg,
+  lookbackDays = DEFAULT_LOOKBACK_DAYS,
+  nowSeconds = Date.now() / 1000
+) {
+  if (!isValidLookbackDays(lookbackDays)) {
+    throw new RangeError(`Power lookback must be a whole number from ${MIN_LOOKBACK_DAYS} to ${MAX_LOOKBACK_DAYS} days.`);
+  }
+
   const data = unwrap(payload);
   const curve = Array.isArray(data?.curve)
     ? data.curve
     : Array.isArray(data?.power?.curve)
       ? data.power.curve
       : [];
+  const durationBests = data?.durationBests ?? data?.power?.durationBests;
+  const hasDatedEfforts = durationBests &&
+    typeof durationBests === 'object' &&
+    POWER_DURATIONS.some(({ seconds }) => Array.isArray(durationBests[`w${seconds}`]));
+
+  if (lookbackDays !== DEFAULT_LOOKBACK_DAYS && !hasDatedEfforts) {
+    throw new Error('ZwiftRacing did not return dated power efforts for a custom lookback. Try 90 days or sign in again.');
+  }
+
   const profile = {};
+  const cutoff = nowSeconds - lookbackDays * 86400;
 
   for (const { seconds, label } of POWER_DURATIONS) {
-    const point = curve.find((entry) => Number(entry?.durationSec ?? entry?.seconds) === seconds);
-    const watts = coerceNumber(point?.d90?.w ?? point?.live?.w ?? point?.watts ?? point?.value);
-    const rawWkg = coerceNumber(point?.d90?.wkg ?? point?.live?.wkg ?? point?.wkg);
+    if (lookbackDays === DEFAULT_LOOKBACK_DAYS) {
+      const point = curve.find((entry) => Number(entry?.durationSec ?? entry?.seconds) === seconds);
+      const watts = coerceNumber(point?.d90?.w ?? point?.live?.w ?? point?.watts ?? point?.value);
+      const rawWkg = coerceNumber(point?.d90?.wkg ?? point?.live?.wkg ?? point?.wkg);
+      profile[label] = {
+        watts,
+        wkg: rawWkg === null && watts !== null && weightKg
+          ? Number((watts / weightKg).toFixed(2))
+          : rawWkg === null
+            ? null
+            : Number(rawWkg.toFixed(2))
+      };
+      continue;
+    }
+
+    const durationEfforts = Array.isArray(durationBests[`w${seconds}`])
+      ? durationBests[`w${seconds}`]
+      : [];
+    let watts = null;
+    let wkg = null;
+    for (const effort of durationEfforts) {
+      const achievedAt = coerceNumber(effort?.achievedAt);
+      if (achievedAt === null || achievedAt < cutoff || achievedAt > nowSeconds) continue;
+
+      const effortWatts = coerceNumber(effort?.w);
+      const effortWkg = coerceNumber(effort?.wkg) ??
+        (effortWatts !== null && Number.isFinite(weightKg) && weightKg > 0
+          ? effortWatts / weightKg
+          : null);
+      if (effortWatts !== null && (watts === null || effortWatts > watts)) watts = effortWatts;
+      if (effortWkg !== null && (wkg === null || effortWkg > wkg)) wkg = effortWkg;
+    }
+
     profile[label] = {
       watts,
-      wkg: rawWkg === null && watts !== null && weightKg
-        ? Number((watts / weightKg).toFixed(2))
-        : rawWkg === null
-          ? null
-          : Number(rawWkg.toFixed(2))
+      wkg: wkg === null ? null : Number(wkg.toFixed(2))
     };
   }
 
-  if (Object.values(profile).every((point) => point.watts === null && point.wkg === null)) {
+  if (lookbackDays === DEFAULT_LOOKBACK_DAYS &&
+      Object.values(profile).every((point) => point.watts === null && point.wkg === null)) {
     throw new Error('ZwiftRacing did not return a power curve for this rider.');
   }
 
@@ -228,9 +282,12 @@ async function fetchJson(url, riderId) {
   }
 }
 
-export async function fetchRider(riderId) {
+export async function fetchRider(riderId, lookbackDays = DEFAULT_LOOKBACK_DAYS) {
   const id = parseRiderId(riderId);
   if (!id) throw new Error('Enter a ZwiftRacing rider ID or rider profile URL.');
+  if (!isValidLookbackDays(lookbackDays)) {
+    throw new RangeError(`Power lookback must be a whole number from ${MIN_LOOKBACK_DAYS} to ${MAX_LOOKBACK_DAYS} days.`);
+  }
 
   const baseUrl = `${POWER_BASE_URL}/${encodeURIComponent(id)}`;
   const [overviewPayload, powerPayload] = await Promise.all([
@@ -242,7 +299,8 @@ export async function fetchRider(riderId) {
   return {
     ...overview,
     ftp: overview.ftp ?? coerceNumber(unwrap(powerPayload)?.ftp ?? unwrap(powerPayload)?.thresholdPower),
-    power: parsePowerProfile(powerPayload, overview.weightKg)
+    power: parsePowerProfile(powerPayload, overview.weightKg, lookbackDays),
+    lookbackDays
   };
 }
 

@@ -1,36 +1,48 @@
 /* global Blob, document, URL, setTimeout */
 
 import {
+  DEFAULT_LOOKBACK_DAYS,
   DEFAULT_SELECTED_FIELDS,
   FIELD_OPTIONS,
+  MAX_LOOKBACK_DAYS,
   MAX_CONCURRENT_RIDER_FETCHES,
+  MIN_LOOKBACK_DAYS,
   averageFieldValue,
   buildCsv,
   comparisonColor,
   ensureTeamColors,
   getFieldValue,
   groupRidersByTeam,
+  isValidLookbackDays,
   mapWithConcurrency,
   parseRiderId,
   teamAverageDifference
 } from './data.mjs';
 
 const extensionApi = globalThis.browser ?? globalThis.chrome;
-const DEFAULT_STATE = { riders: [], selectedFields: DEFAULT_SELECTED_FIELDS, teamColors: {} };
+const DEFAULT_STATE = {
+  riders: [],
+  selectedFields: DEFAULT_SELECTED_FIELDS,
+  teamColors: {},
+  powerLookbackDays: DEFAULT_LOOKBACK_DAYS
+};
 const form = document.querySelector('#add-riders-form');
 const riderInput = document.querySelector('#rider-input');
 const teamInput = document.querySelector('#team-input');
+const lookbackInput = document.querySelector('#lookback-days');
 const fieldOptionsElement = document.querySelector('#field-options');
 const teamColorsElement = document.querySelector('#team-colors');
 const rosterElement = document.querySelector('#roster');
 const fetchButton = document.querySelector('#fetch-button');
 const csvButton = document.querySelector('#csv-button');
 const pngButton = document.querySelector('#png-button');
+const copyPngButton = document.querySelector('#copy-png-button');
 const statusElement = document.querySelector('#status');
 const canvas = document.querySelector('#graphic');
 let riders = [];
 let selectedFields = [...DEFAULT_SELECTED_FIELDS];
 let teamColors = {};
+let powerLookbackDays = DEFAULT_LOOKBACK_DAYS;
 
 function setStatus(message, isError = false) {
   statusElement.textContent = message;
@@ -153,7 +165,7 @@ function render() {
     const detail = document.createElement('div');
     detail.className = 'rider-detail';
     detail.textContent = rider.data
-      ? `ID ${rider.id} · power data loaded`
+      ? `ID ${rider.id} · ${rider.data.lookbackDays ?? DEFAULT_LOOKBACK_DAYS}-day power data loaded`
       : `ID ${rider.id} · ${rider.error ? 'fetch failed' : 'not loaded'}`;
     summary.append(name, detail);
 
@@ -195,6 +207,7 @@ function render() {
   const hasData = availableData().length > 0;
   csvButton.disabled = !hasData;
   pngButton.disabled = !hasData;
+  copyPngButton.disabled = !hasData;
   renderTeamColors();
   renderGraphic();
 }
@@ -233,14 +246,40 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
+lookbackInput.addEventListener('change', async () => {
+  const days = Number(lookbackInput.value);
+  if (!isValidLookbackDays(days)) {
+    lookbackInput.value = String(powerLookbackDays);
+    setStatus(
+      `Enter a whole number from ${MIN_LOOKBACK_DAYS} to ${MAX_LOOKBACK_DAYS} days.`,
+      true
+    );
+    return;
+  }
+
+  try {
+    await extensionApi.storage.local.set({ powerLookbackDays: days });
+    powerLookbackDays = days;
+    renderGraphic();
+    setStatus(`Power lookback set to ${days} days. Fetch power data again to apply it.`);
+  } catch (error) {
+    lookbackInput.value = String(powerLookbackDays);
+    setStatus(`Could not save power lookback: ${error.message}`, true);
+  }
+});
+
 fetchButton.addEventListener('click', async () => {
   fetchButton.disabled = true;
-  setStatus('Fetching power data from ZwiftRacing…');
+  setStatus(`Fetching ${powerLookbackDays}-day power data from ZwiftRacing…`);
   let loaded = 0;
 
   riders = await mapWithConcurrency(riders, MAX_CONCURRENT_RIDER_FETCHES, async (rider) => {
     try {
-      const result = await extensionApi.runtime.sendMessage({ type: 'fetch-rider', riderId: rider.id });
+      const result = await extensionApi.runtime.sendMessage({
+        type: 'fetch-rider',
+        riderId: rider.id,
+        lookbackDays: powerLookbackDays
+      });
       if (!result?.ok) throw new Error(result?.error || 'Could not load rider data.');
       loaded += 1;
       return { ...rider, data: result.data, error: null };
@@ -273,14 +312,44 @@ csvButton.addEventListener('click', () => {
   downloadBlob(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }), 'zwift-racing-power-field.csv');
 });
 
-pngButton.addEventListener('click', () => {
-  canvas.toBlob((blob) => {
-    if (!blob) {
-      setStatus('Could not create the PNG graphic.', true);
-      return;
-    }
-    downloadBlob(blob, 'zwift-racing-power-field.png');
-  }, 'image/png');
+function createPngBlob() {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) {
+        resolve(blob);
+      } else {
+        reject(new Error('Could not create the PNG graphic.'));
+      }
+    }, 'image/png');
+  });
+}
+
+pngButton.addEventListener('click', async () => {
+  try {
+    downloadBlob(await createPngBlob(), 'zwift-racing-power-field.png');
+  } catch (error) {
+    setStatus(error.message || 'Could not create the PNG graphic.', true);
+  }
+});
+
+copyPngButton.addEventListener('click', async () => {
+  const clipboard = globalThis.navigator?.clipboard;
+  const ClipboardItemConstructor = globalThis.ClipboardItem;
+  if (!clipboard?.write || typeof ClipboardItemConstructor !== 'function') {
+    setStatus('This browser cannot copy PNG images to the clipboard. Download the PNG instead.', true);
+    return;
+  }
+
+  copyPngButton.disabled = true;
+  try {
+    const blob = await createPngBlob();
+    await clipboard.write([new ClipboardItemConstructor({ [blob.type]: blob })]);
+    setStatus('PNG copied to the clipboard. Paste it where you want to share it.');
+  } catch (error) {
+    setStatus(`Could not copy PNG to the clipboard: ${error.message || 'clipboard access was denied.'}`, true);
+  } finally {
+    copyPngButton.disabled = availableData().length === 0;
+  }
 });
 
 function renderGraphic() {
@@ -317,7 +386,15 @@ function renderGraphic() {
   context.font = '14px system-ui, sans-serif';
   context.fillStyle = '#d7e3ef';
   const riderCount = teams.reduce((count, group) => count + group.riders.length, 0);
-  context.fillText(`${riderCount} rider${riderCount === 1 ? '' : 's'} · 90-day power`, left, 58);
+  const lookbackDays = [...new Set(availableData()
+    .map(({ data }) => data.lookbackDays ?? DEFAULT_LOOKBACK_DAYS))];
+  const powerPeriod = lookbackDays.length === 0
+    ? powerLookbackDays
+    : lookbackDays.length === 1
+      ? lookbackDays[0]
+      : null;
+  const powerPeriodLabel = powerPeriod === null ? 'mixed lookback power' : `${powerPeriod}-day power`;
+  context.fillText(`${riderCount} rider${riderCount === 1 ? '' : 's'} · ${powerPeriodLabel}`, left, 58);
 
   const columns = [
     { label: 'Rider', width: nameWidth },
@@ -466,6 +543,10 @@ async function initialize() {
   try {
     const stored = await extensionApi.storage.local.get(DEFAULT_STATE);
     riders = Array.isArray(stored.riders) ? stored.riders : [];
+    powerLookbackDays = isValidLookbackDays(stored.powerLookbackDays)
+      ? stored.powerLookbackDays
+      : DEFAULT_LOOKBACK_DAYS;
+    lookbackInput.value = String(powerLookbackDays);
     teamColors = stored.teamColors && typeof stored.teamColors === 'object' && !Array.isArray(stored.teamColors)
       ? Object.fromEntries(Object.entries(stored.teamColors)
         .filter(([, color]) => typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)))
