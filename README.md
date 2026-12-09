@@ -4,7 +4,7 @@ This project allows you to extract user data from Zwift and optionally upload it
 
 ## Browser Extension (prototype)
 
-The extension supports Firefox, Chrome, and Microsoft Edge. It lets you add ZwiftRacing rider IDs or profile URLs, assign teams, choose which profile and power fields to include (with W/kg and watts selectable independently), fetch rider power profiles, and download a CSV or shareable PNG comparison table. Results are grouped by team with a per-team average row. Team section colors are customizable by picker or hex value; the first two named teams default to `#e68744` and `#47351f`. The PNG colors each field from red (worst) to green (best), reverses that scale for weight, colors team averages against one another, and separates team sections. It does not import Ladder signups yet.
+The extension supports Firefox, Chrome, and Microsoft Edge. It lets you add ZwiftRacing rider IDs or profile URLs, assign teams, choose which profile and power fields to include (with W/kg and watts selectable independently), fetch rider power profiles, and download a CSV or shareable PNG comparison table. Results are grouped by team with a per-team average row; comparisons across multiple teams also show the symmetric percentage difference between the highest and lowest team averages for each field. Power fields are ordered with all W/kg fields before watts. Team section colors are customizable by picker or hex value; the first two named teams default to `#e68744` and `#47351f`. The PNG colors each field from red (worst) to green (best), reverses that scale for weight, colors team averages against one another, and separates team sections. It does not import Ladder signups yet.
 
 The extension sends entered rider IDs to the ZwiftRacing API and uses the browser's signed-in session for those requests. It does not read or store cookie values. Fetched rider profiles, roster details, and display preferences are stored in browser extension local storage. Sign in to [ZwiftRacing](https://www.zwiftracing.app) in the same browser profile before fetching rider data.
 
@@ -17,7 +17,9 @@ To package all browser versions, run `npm run package:extensions` from the repos
 - `chrome.zip`
 - `edge.zip`
 
-The packaging script requires the `zip` command-line utility. For Chrome and Edge, extract the matching ZIP and load the extracted folder as an unpacked extension from `chrome://extensions` or `edge://extensions` with **Developer mode** enabled. Chromium-based builds require Chrome/Edge 122 or later.
+The packaging script requires the `zip` command-line utility. Published GitHub releases automatically build and attach all three browser ZIPs. Download the matching ZIP from the [latest release](https://github.com/bbgobie/zwift-user-data-fetcher/releases/latest).
+
+For manual installation, extract the ZIP and load the extracted folder as an unpacked extension with **Developer mode** enabled. See the [developer-mode installation guide](docs/extension-developer-mode.md) for browser-specific steps. Chromium-based builds require Chrome/Edge 122 or later.
 
 To try the Firefox source locally:
 

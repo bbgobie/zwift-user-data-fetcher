@@ -12,10 +12,20 @@ export const POWER_DURATIONS = [
 export const FIELD_OPTIONS = [
   { id: 'weightKg', label: 'Weight (kg)', type: 'profile' },
   { id: 'ftp', label: 'FTP (W)', type: 'profile' },
-  ...POWER_DURATIONS.flatMap(({ label }) => [
-    { id: `wkg_${label}`, label: `${label.replace('min', ' min')} W/kg`, type: 'power', duration: label, metric: 'wkg' },
-    { id: `watts_${label}`, label: `${label.replace('min', ' min')} Watts`, type: 'power', duration: label, metric: 'watts' }
-  ])
+  ...POWER_DURATIONS.map(({ label }) => ({
+    id: `wkg_${label}`,
+    label: `${label.replace('min', ' min')} W/kg`,
+    type: 'power',
+    duration: label,
+    metric: 'wkg'
+  })),
+  ...POWER_DURATIONS.map(({ label }) => ({
+    id: `watts_${label}`,
+    label: `${label.replace('min', ' min')} Watts`,
+    type: 'power',
+    duration: label,
+    metric: 'watts'
+  }))
 ];
 
 export const DEFAULT_SELECTED_FIELDS = FIELD_OPTIONS.map(({ id }) => id);
@@ -156,6 +166,18 @@ export function averageFieldValue(riders, field) {
   return values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
 }
 
+export function teamAverageDifference(teams, field) {
+  const averages = teams
+    .map(({ riders }) => averageFieldValue(riders, field))
+    .filter(Number.isFinite);
+  if (averages.length < 2) return null;
+
+  const lowest = Math.min(...averages);
+  const highest = Math.max(...averages);
+  const mean = (Math.abs(lowest) + Math.abs(highest)) / 2;
+  return mean === 0 ? 0 : (Math.abs(highest - lowest) / mean) * 100;
+}
+
 export function comparisonColor(value, min, max, lowerIsBetter = false) {
   if (!Number.isFinite(value)) return '#eef1f4';
 
@@ -233,6 +255,7 @@ function csvCell(value, untrustedText = false) {
 export function buildCsv(riders, selectedFields = DEFAULT_SELECTED_FIELDS) {
   const selected = new Set(selectedFields);
   const fields = FIELD_OPTIONS.filter(({ id }) => selected.has(id));
+  const teams = groupRidersByTeam(riders);
   const headers = [
     'Team',
     'Rider',
@@ -246,7 +269,7 @@ export function buildCsv(riders, selectedFields = DEFAULT_SELECTED_FIELDS) {
   };
   const rows = [];
 
-  for (const group of groupRidersByTeam(riders)) {
+  for (const group of teams) {
     for (const rider of group.riders) {
       rows.push([
         csvCell(group.team, true),
@@ -261,6 +284,18 @@ export function buildCsv(riders, selectedFields = DEFAULT_SELECTED_FIELDS) {
       csvCell('Average'),
       csvCell(''),
       ...fields.map((field) => csvCell(formatValue(averageFieldValue(group.riders, field), field, true)))
+    ]);
+  }
+
+  if (teams.length > 1) {
+    rows.push([
+      csvCell(''),
+      csvCell('Team difference (%)'),
+      csvCell(''),
+      ...fields.map((field) => {
+        const difference = teamAverageDifference(teams, field);
+        return csvCell(difference === null ? '' : `${difference.toFixed(1)}%`);
+      })
     ]);
   }
 

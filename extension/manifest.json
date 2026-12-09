@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Zwift Racing Power Field",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Compare rider weight, FTP, and power by team. Choose W/kg or watts metrics and export team averages.",
   "icons": {
     "128": "icons/icon128.png"
