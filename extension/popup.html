@@ -41,7 +41,10 @@
       <section aria-labelledby="roster-heading">
         <div class="section-heading">
           <h2 id="roster-heading">Race field</h2>
-          <button id="fetch-button" type="button" disabled>Fetch power data</button>
+          <div class="roster-actions">
+            <button id="clear-riders-button" class="danger-button" type="button" disabled>Clear all riders</button>
+            <button id="fetch-button" type="button" disabled>Fetch power data</button>
+          </div>
         </div>
         <ul id="roster" aria-live="polite"></ul>
       </section>

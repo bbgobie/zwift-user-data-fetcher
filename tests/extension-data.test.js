@@ -7,13 +7,14 @@ const {
   ensureTeamColors,
   FIELD_OPTIONS,
   fetchRider,
+  groupRidersByTeam,
+  homeTeamDifference,
   isValidLookbackDays,
   mapWithConcurrency,
   MAX_CONCURRENT_RIDER_FETCHES,
   parsePowerProfile,
   parseRiderId,
-  parseRiderOverview,
-  teamAverageDifference
+  parseRiderOverview
 } = require('../extension/data.mjs');
 
 test('parseRiderId accepts ZwiftRacing rider IDs and profile URLs only', () => {
@@ -98,7 +99,7 @@ test('buildCsv quotes cells and prevents spreadsheet formula execution in team a
   assert.equal(csv.split('\r\n').length, 3);
 });
 
-test('buildCsv orders W/kg before watts and adds grouped averages and team percentage difference', () => {
+test('buildCsv orders fields, adds team averages, and compares home against away for two teams', () => {
   const csv = buildCsv([
     {
       team: 'Team B',
@@ -116,13 +117,42 @@ test('buildCsv orders W/kg before watts and adds grouped averages and team perce
 
   const rows = csv.split('\r\n');
   assert.equal(rows[0], 'Team,Rider,Zwift Rider ID,Weight (kg),1 min W/kg,5 min W/kg,1 min Watts,5 min Watts');
-  assert.equal(rows[1], '"Team A","Rider A","1","70.0","4.00","3.00","280","210"');
-  assert.equal(rows[2], '"Team A","Rider B","2","80.0","5.00","4.00","400","320"');
-  assert.equal(rows[3], '"Team A","Average","","75.0","4.50","3.50","340.0","265.0"');
-  assert.equal(rows[4], '"Team B","Rider C","3","90.0","3.00","4.00","270","360"');
-  assert.equal(rows[5], '"Team B","Average","","90.0","3.00","4.00","270.0","360.0"');
-  assert.equal(rows[6], '"","Team difference (%)","","18.2%","40.0%","13.3%","23.0%","30.4%"');
-  assert.equal(rows.length, 7);
+  assert.equal(rows[1], '"Team B","Rider C","3","90.0","3.00","4.00","270","360"');
+  assert.equal(rows[2], '"Team B","Average","","90.0","3.00","4.00","270.0","360.0"');
+  assert.equal(rows[3], '"Team A","Rider A","1","70.0","4.00","3.00","280","210"');
+  assert.equal(rows[4], '"Team A","Rider B","2","80.0","5.00","4.00","400","320"');
+  assert.equal(rows[5], '"Team A","Average","","75.0","4.50","3.50","340.0","265.0"');
+  assert.equal(rows[6], Array(8).fill('""').join(','));
+  assert.equal(rows[7], '"Team B","Home vs Team A (+ better, - worse)","","-20.0%","-33.3%","+14.3%","-20.6%","+35.8%"');
+  assert.equal(rows.length, 8);
+});
+
+test('groupRidersByTeam keeps the first-added team first', () => {
+  const grouped = groupRidersByTeam([
+    { team: 'Team B', data: { id: '1', name: 'Rider B' } },
+    { team: 'Team A', data: { id: '2', name: 'Rider A' } },
+    { team: 'Team B', data: { id: '3', name: 'Another B' } }
+  ]);
+
+  assert.deepEqual(grouped.map(({ team }) => team), ['Team B', 'Team A']);
+});
+
+test('buildCsv omits the home-versus-away row unless there are exactly two teams', () => {
+  const rider = (team, id) => ({
+    team,
+    data: { id: String(id), name: `Rider ${id}`, weightKg: 70, ftp: 250 }
+  });
+  const singleTeamCsv = buildCsv([rider('Solo', 1)]);
+  const threeTeamCsv = buildCsv([
+    rider('Team A', 1),
+    rider('Team B', 2),
+    rider('Team C', 3)
+  ]);
+
+  assert.equal(singleTeamCsv.split('\r\n').length, 3);
+  assert.doesNotMatch(singleTeamCsv, /Home vs/);
+  assert.equal(threeTeamCsv.split('\r\n').length, 7);
+  assert.doesNotMatch(threeTeamCsv, /Home vs/);
 });
 
 test('power fields are consistently ordered with all W/kg before watts', () => {
@@ -135,16 +165,22 @@ test('power fields are consistently ordered with all W/kg before watts', () => {
   ]);
 });
 
-test('teamAverageDifference compares the highest and lowest team averages symmetrically', () => {
-  const field = { type: 'power', duration: '1min', metric: 'wkg' };
+test('homeTeamDifference is signed relative to away and treats lower weight as better', () => {
+  const wkgField = { type: 'power', duration: '1min', metric: 'wkg' };
+  const weightField = { type: 'profile', id: 'weightKg' };
   const teams = [
-    { riders: [{ data: { power: { '1min': { wkg: 4 } } } }] },
-    { riders: [{ data: { power: { '1min': { wkg: 5 } } } }] },
-    { riders: [{ data: { power: { '1min': { wkg: 6 } } } }] }
+    { riders: [{ data: { weightKg: 75, power: { '1min': { wkg: 4.5 } } } }] },
+    { riders: [{ data: { weightKg: 90, power: { '1min': { wkg: 3 } } } }] }
   ];
 
-  assert.equal(teamAverageDifference(teams, field), 40);
-  assert.equal(teamAverageDifference(teams.slice(0, 1), field), null);
+  assert.equal(homeTeamDifference(teams, wkgField), 50);
+  assert.ok(Math.abs(homeTeamDifference(teams, weightField) - 16.666666666666668) < 1e-10);
+  assert.equal(homeTeamDifference(teams.slice(0, 1), wkgField), null);
+  assert.equal(homeTeamDifference([...teams, { riders: [] }], wkgField), null);
+  assert.equal(homeTeamDifference([
+    { riders: [{ data: { power: { '1min': { wkg: 4 } } } }] },
+    { riders: [{ data: { power: { '1min': { wkg: 0 } } } }] }
+  ], wkgField), null);
 });
 
 test('comparisonColor uses the red-to-green range and reverses weight desirability', () => {

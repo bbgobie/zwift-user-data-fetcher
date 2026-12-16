@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Zwift Racing Power Field",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Compare rider weight, FTP, and power by team. Set a 1-365 day lookback, choose W/kg or watts, and export or copy PNG.",
   "icons": {
     "128": "icons/icon128.png"

@@ -48,6 +48,16 @@ const TEAM_COLOR_PALETTE = [
   '#506b29'
 ];
 
+export const TEAM_COLOR_CHOICES = [
+  ...TEAM_COLOR_PALETTE,
+  '#d93025',
+  '#f9ab00',
+  '#188038',
+  '#1a73e8',
+  '#a142f4',
+  '#5f6368'
+];
+
 const POWER_BASE_URL = 'https://api.zwiftracing.app/api/v2/riders';
 
 export function parseRiderId(input) {
@@ -175,7 +185,6 @@ export function groupRidersByTeam(riders) {
   }
 
   return [...teams.entries()]
-    .sort(([teamA], [teamB]) => teamA.localeCompare(teamB))
     .map(([team, teamRiders]) => ({
       team,
       riders: teamRiders.sort((a, b) => a.data.name.localeCompare(b.data.name))
@@ -220,16 +229,17 @@ export function averageFieldValue(riders, field) {
   return values.length ? values.reduce((total, value) => total + value, 0) / values.length : null;
 }
 
-export function teamAverageDifference(teams, field) {
-  const averages = teams
-    .map(({ riders }) => averageFieldValue(riders, field))
-    .filter(Number.isFinite);
-  if (averages.length < 2) return null;
+export function homeTeamDifference(teams, field) {
+  if (teams.length !== 2) return null;
 
-  const lowest = Math.min(...averages);
-  const highest = Math.max(...averages);
-  const mean = (Math.abs(lowest) + Math.abs(highest)) / 2;
-  return mean === 0 ? 0 : (Math.abs(highest - lowest) / mean) * 100;
+  const homeAverage = averageFieldValue(teams[0].riders, field);
+  const awayAverage = averageFieldValue(teams[1].riders, field);
+  if (!Number.isFinite(homeAverage) || !Number.isFinite(awayAverage) || awayAverage === 0) return null;
+
+  const difference = field.id === 'weightKg'
+    ? awayAverage - homeAverage
+    : homeAverage - awayAverage;
+  return (difference / Math.abs(awayAverage)) * 100;
 }
 
 export function comparisonColor(value, min, max, lowerIsBetter = false) {
@@ -345,14 +355,18 @@ export function buildCsv(riders, selectedFields = DEFAULT_SELECTED_FIELDS) {
     ]);
   }
 
-  if (teams.length > 1) {
+  if (teams.length === 2) {
+    rows.push(headers.map(() => csvCell('')));
     rows.push([
-      csvCell(''),
-      csvCell('Team difference (%)'),
+      csvCell(teams[0].team, true),
+      csvCell(`Home vs ${teams[1].team} (+ better, - worse)`, true),
       csvCell(''),
       ...fields.map((field) => {
-        const difference = teamAverageDifference(teams, field);
-        return csvCell(difference === null ? '' : `${difference.toFixed(1)}%`);
+        const difference = homeTeamDifference(teams, field);
+        const value = difference === null
+          ? ''
+          : `${difference > 0 ? '+' : ''}${difference.toFixed(1)}%`;
+        return csvCell(value);
       })
     ]);
   }

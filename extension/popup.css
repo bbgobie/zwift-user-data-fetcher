@@ -162,6 +162,20 @@ button:disabled {
   margin-bottom: 8px;
 }
 
+.roster-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.danger-button {
+  background: #a12622;
+}
+
+.danger-button:hover:not(:disabled) {
+  background: #811d19;
+}
+
 #roster {
   display: grid;
   gap: 7px;
@@ -222,21 +236,39 @@ button:disabled {
 }
 
 .team-color-option {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  min-width: 190px;
   margin: 0;
-  padding: 5px 8px;
+  padding: 8px;
   border: 1px solid #d5dce4;
   border-radius: 5px;
   background: white;
   font-weight: 400;
 }
 
-.team-color-option input {
-  width: 30px;
-  height: 26px;
-  padding: 2px;
+.team-color-name {
+  font-weight: 600;
+}
+
+.team-color-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 20px);
+  gap: 5px;
+}
+
+.team-color-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid #657384;
+  border-radius: 3px;
+}
+
+.team-color-swatch[aria-pressed="true"] {
+  outline: 2px solid #162b43;
+  outline-offset: 2px;
 }
 
 .team-color-option input[type="text"] {
